@@ -86,7 +86,7 @@ const EngineModel: React.FC<EngineModelProps> = ({ onLoad }) => {
 
     const maxDim = Math.max(size.x, size.y, size.z)
     if (maxDim > 0) {
-      const scale = 2.5 / maxDim
+      const scale = 4.0 / maxDim
       clone.scale.setScalar(scale)
     }
 
@@ -122,18 +122,18 @@ const EngineModel: React.FC<EngineModelProps> = ({ onLoad }) => {
             m.color.setHex(0x1a1a1c) // Dark rubber
           } else if (compDef) {
              switch(compDef.system) {
-               case 'engine': m.color.setHex(0x2a2a2e); break; // Dark gunmetal
-               case 'cooling': m.color.setHex(0x00aaff); break; // Cyan/blue
-               case 'lubrication': m.color.setHex(0xffaa00); break; // Amber/gold
-               case 'turbo': m.color.setHex(0xcc5500); break; // Orange-copper
-               case 'controls': m.color.setHex(0x0033cc); break; // Deep blue
-               case 'sensors': m.color.setHex(0x8800ff); break; // Purple
-               case 'transmission': m.color.setHex(0x888c8d); break; // Titanium/silver-grey
+               case 'engine': m.color.setHex(0xd1d5db); break; // Light Silver
+               case 'cooling': m.color.setHex(0x00ffff); break; // Bright Cyan
+               case 'lubrication': m.color.setHex(0xffd700); break; // Gold
+               case 'turbo': m.color.setHex(0xff4500); break; // Orange-Red
+               case 'controls': m.color.setHex(0x4169e1); break; // Royal Blue
+               case 'sensors': m.color.setHex(0x9932cc); break; // Deep Purple
+               case 'transmission': m.color.setHex(0x4a4a4a); break; // Dark Gray
                default: m.color.setHex(0x505459); break;
              }
           } else {
              // default realistic base
-             m.color.setHex(0x888c8d); // Titanium/silver-grey for unmapped metals
+             m.color.setHex(0xa0a0a5); // Lighter Silver-grey for unmapped metals
           }
         }
 

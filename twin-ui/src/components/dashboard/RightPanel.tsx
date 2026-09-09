@@ -2,6 +2,7 @@ import React from 'react'
 import { useTwinStore } from '../../state/twinStore'
 import { COMPONENT_MAP } from '../../data/engineComponentMap'
 import type { EngineSystem } from '../../data/engineComponentMap'
+import DiagnosisCard from '../diagnosis/DiagnosisCard'
 
 const RightPanel: React.FC = () => {
   const { selectedComponent, telemetry, engineMode } = useTwinStore()
@@ -128,6 +129,8 @@ const RightPanel: React.FC = () => {
           Click an engine component to view details
         </span>
       </div>
+
+      <DiagnosisCard />
     </div>
   )
 }
