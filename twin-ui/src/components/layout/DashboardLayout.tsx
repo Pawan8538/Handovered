@@ -4,34 +4,42 @@ import Header from './Header'
 interface DashboardLayoutProps {
   leftHalf: React.ReactNode
   rightHalf: React.ReactNode
+  rightSidebar: React.ReactNode
   bottom: React.ReactNode
   children?: React.ReactNode
 }
 
-const DashboardLayout: React.FC<DashboardLayoutProps> = ({ leftHalf, rightHalf, bottom, children }) => {
+const DashboardLayout: React.FC<DashboardLayoutProps> = ({ leftHalf, rightHalf, rightSidebar, bottom, children }) => {
   return (
-    <div className="dashboard-grid">
-      {/* Header */}
-      <Header />
+    <div className="w-screen h-screen bg-void flex flex-col p-1.5 gap-1.5 text-pri overflow-hidden select-none">
+      
+      {/* ── Top Row: Header ── */}
+      <div className="flex-none h-11">
+        <Header />
+      </div>
 
-      {/* Left 50% — UAV View */}
-      <section
-        className="area-uav bg-void relative flex flex-col"
-      >
-        {leftHalf}
-      </section>
+      {/* ── Middle Row: 3 Columns ── */}
+      <div className="flex-1 flex gap-1.5 min-h-0">
+        
+        {/* Left Col: UAV View (~40%) */}
+        <section className="flex-[4] relative rounded-lg overflow-hidden border border-border-tech shadow-[0_0_15px_rgba(0,0,0,0.5)]">
+          {leftHalf}
+        </section>
 
-      {/* Right 50% — Engine View */}
-      <section
-        className="area-engine bg-void relative flex flex-col"
-      >
-        {rightHalf}
-      </section>
+        {/* Center Col: Engine View (~45%) */}
+        <section className="flex-[4.5] relative rounded-lg overflow-hidden border border-border-tech shadow-[0_0_15px_rgba(0,0,0,0.5)]">
+          {rightHalf}
+        </section>
 
-      {/* Bottom Dashboard */}
-      <section
-        className="area-bottom bg-panel flex flex-col"
-      >
+        {/* Right Col: Right Sidebar (~15%) */}
+        <section className="flex-[1.5] relative flex flex-col gap-1.5 min-w-[240px]">
+          {rightSidebar}
+        </section>
+
+      </div>
+
+      {/* ── Bottom Row: Metric Cards & Bottom Panels ── */}
+      <section className="flex-none flex flex-col gap-1.5 h-[190px]">
         {bottom}
       </section>
 

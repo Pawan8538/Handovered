@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react'
+import React, { useRef, useMemo, useEffect } from 'react'
 import { useFrame, useLoader } from '@react-three/fiber'
 import { FBXLoader } from 'three-stdlib'
 import * as THREE from 'three'
@@ -11,84 +11,143 @@ interface UavModel3DProps {
 const UavModel3D: React.FC<UavModel3DProps> = ({ onLoad }) => {
   const fbx = useLoader(FBXLoader, '/models/Heron_UAV.fbx')
   const groupRef = useRef<THREE.Group>(null)
-  
-  // Clone to prevent disposal issues, just like the engine
+  const propRef = useRef<THREE.Object3D | null>(null)
+
   const clone = useMemo(() => {
     const c = fbx.clone(true)
-    
-    // Fix materials and find propeller
+
+    // ── Log full FBX hierarchy for debugging ───────────────────────────
+    console.group('[UAV] FBX Hierarchy')
+    c.traverse((obj) => {
+      const indent = '  '.repeat(obj.userData._depth ?? 0)
+      console.log(`${indent}[${obj.type}] name="${obj.name}" uuid=${obj.uuid.slice(0,8)}`)
+    })
+    console.groupEnd()
+
+    // ── Find propeller heuristically ───────────────────────────────────
+    // Strategy: find meshes that:
+    //  1. Match known name fragments (prop, rotor, blade, fan, spinner)
+    //  2. Or are thin flat meshes far from the model centroid (geometric)
+    let bestPropCandidate: THREE.Object3D | null = null
+    const PROP_KEYWORDS = ['prop', 'rotor', 'blade', 'fan', 'spinner', 'propr', 'helice', 'airscrew']
+
+    c.traverse((obj) => {
+      const nameLower = obj.name.toLowerCase()
+      if (PROP_KEYWORDS.some(k => nameLower.includes(k))) {
+        bestPropCandidate = obj
+        console.log(`[UAV] Propeller candidate found by name: "${obj.name}"`)
+      }
+    })
+
+    // Fallback: if no name match, find the Object3D with the most children at the front of the model
+    if (!bestPropCandidate) {
+      let maxChildren = 0
+      c.traverse((obj) => {
+        if (obj === c) return
+        if (obj.children.length > maxChildren && obj instanceof THREE.Group) {
+          maxChildren = obj.children.length
+          bestPropCandidate = obj
+        }
+      })
+      if (bestPropCandidate) {
+        console.warn('[UAV] No prop name found — using heuristic candidate:', (bestPropCandidate as THREE.Object3D).name)
+      }
+    }
+
+    propRef.current = bestPropCandidate
+
+    // ── Scale & center ─────────────────────────────────────────────────
+    const box = new THREE.Box3().setFromObject(c)
+    const size = new THREE.Vector3()
+    box.getSize(size)
+    const maxDim = Math.max(size.x, size.y, size.z)
+    if (maxDim > 0) c.scale.setScalar(4.8 / maxDim)
+
+    const box2 = new THREE.Box3().setFromObject(c)
+    const center = new THREE.Vector3()
+    box2.getCenter(center)
+    c.position.sub(center)
+
+    // ── Materials: clean monochromatic UAV look ────────────────────────
     c.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
-        // Ensure materials are two-sided or front-sided properly
+        // ── Detect & hide paper-like flat plane objects ────────────────
+        // A "paper" artifact is a very large, nearly flat mesh: its
+        // bounding box XZ extent >> Y extent AND it sits near y=0
+        const meshBox = new THREE.Box3().setFromObject(obj)
+        const meshSize = new THREE.Vector3()
+        meshBox.getSize(meshSize)
+        const maxXZ = Math.max(meshSize.x, meshSize.z)
+        if (maxXZ > 1.5 && meshSize.y < 0.05 * maxXZ) {
+          // This is a suspiciously flat large mesh — paper/shadow plane
+          obj.visible = false
+          return
+        }
+        // Also hide anything named ground/plane/shadow/floor/base/helper
+        const nameLower = obj.name.toLowerCase()
+        if (['plane', 'ground', 'shadow', 'floor', 'base', 'helper', 'grid'].some(k => nameLower.includes(k))) {
+          obj.visible = false
+          return
+        }
+
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
         mats.forEach((mat: THREE.Material) => {
-          if (mat) {
-            mat.side = THREE.FrontSide
-            // Apply a slight metallic/aerospace look if it's standard material
-            if ('color' in mat && 'metalness' in mat) {
-              const m = mat as THREE.MeshStandardMaterial
-              m.metalness = 0.5
-              m.roughness = 0.6
-              m.envMapIntensity = 1.0
-            }
+          if (!mat) return
+          mat.side = THREE.FrontSide
+          if ('color' in mat && 'metalness' in mat) {
+            const m = mat as THREE.MeshStandardMaterial
+            m.color.setHex(0xc8d8e0)
+            m.metalness = 0.3
+            m.roughness = 0.55
+            m.envMapIntensity = 0.9
           }
         })
       }
     })
-    
-    // Scale it down appropriately so it looks right next to the engine or terrain
-    // We'll adjust scale later based on actual dimensions
-    c.scale.set(0.01, 0.01, 0.01)
-    
+
     return c
   }, [fbx])
 
-  // Call onLoad after initial render
-  useMemo(() => {
+  useEffect(() => {
     if (onLoad) onLoad()
   }, [onLoad, clone])
 
-  // Animation and positioning loop
-  useFrame(() => {
+  // ── Per-frame animation ────────────────────────────────────────────────
+  useFrame((_, delta) => {
     if (!groupRef.current) return
-    const state = useTwinStore.getState()
-    const { uav, telemetry } = state
+    const { uav, telemetry, flightControls } = useTwinStore.getState()
 
-    // 1. Position mapping
-    // We don't do real physics, just a deterministic offset for visual flair
-    // Altitude -> Y position
-    // We map 0-30000 ft to some reasonable Y offset in the scene
-    const targetY = uav.altitude_ft * 0.0005 
-    
-    // Pitch based on whether we are climbing or descending (rate of change of altitude)
-    // Since we don't have a history of altitude strictly for the visual frame, 
-    // we can use flight phase to fake it or just set a static pitch based on phase.
-    let targetPitch = 0
-    if (uav.phase === 'climb') targetPitch = 0.15
-    if (uav.phase === 'descend') targetPitch = -0.15
+    // 1. UAV attitude from flight controls
+    const targetPitch = flightControls.pitch_cmd * 0.25   // max ±14°
+    const targetRoll  = flightControls.roll_cmd  * 0.35   // max ±20°
+    const targetYaw   = flightControls.yaw_cmd   * 0.15   // max ±9°
 
-    // Roll based on some fake turning or just keep level
-    const targetRoll = 0 // Keeping it level for now
+    // Phase-based pitch override in auto mode
+    const mode = useTwinStore.getState().uavMode
+    let autoPitch = 0
+    if (mode === 'auto') {
+      if (uav.phase === 'climb')   autoPitch =  0.18
+      if (uav.phase === 'descend') autoPitch = -0.12
+      if (uav.phase === 'rtb')     autoPitch = -0.08
+    }
 
-    // Smoothly interpolate position and rotation
-    groupRef.current.position.y = THREE.MathUtils.lerp(groupRef.current.position.y, targetY, 0.05)
-    groupRef.current.rotation.x = THREE.MathUtils.lerp(groupRef.current.rotation.x, targetPitch, 0.05)
-    groupRef.current.rotation.z = THREE.MathUtils.lerp(groupRef.current.rotation.z, targetRoll, 0.05)
+    const finalPitch = mode === 'auto' ? autoPitch : targetPitch
+    const finalRoll  = mode === 'auto' ? 0 : targetRoll
+    const finalYaw   = mode === 'auto' ? 0 : targetYaw
 
-    // 2. Propeller Animation
-    // We traverse to find the propeller and rotate it based on RPM
-    clone.traverse((obj) => {
-      // Assuming the propeller mesh has "prop" or "rotor" in its name
-      const name = obj.name.toLowerCase()
-      if (name.includes('prop') || name.includes('rotor') || name.includes('blade')) {
-        // Rotate around Z axis (or whatever axis the prop is aligned to)
-        // Adjust axis based on actual FBX orientation
-        const rpm = telemetry.rpm
-        // Convert RPM to radians per frame (very fast)
-        const rotSpeed = (rpm / 60) * Math.PI * 2 * 0.016 // roughly 60fps
-        obj.rotation.z += rotSpeed
-      }
-    })
+    groupRef.current.rotation.x = THREE.MathUtils.lerp(groupRef.current.rotation.x, finalPitch, 0.08)
+    groupRef.current.rotation.z = THREE.MathUtils.lerp(groupRef.current.rotation.z, finalRoll, 0.08)
+    groupRef.current.rotation.y = THREE.MathUtils.lerp(groupRef.current.rotation.y, finalYaw, 0.08)
+
+    // Slight vertical bob from vibration
+    const vib = telemetry.vibration_rms
+    groupRef.current.position.y = Math.sin(Date.now() * 0.002) * 0.02 * vib
+
+    // 2. Propeller spin from RPM
+    if (propRef.current) {
+      const rotSpeed = (telemetry.rpm / 60) * 2 * Math.PI * delta
+      propRef.current.rotation.x += rotSpeed  // try X first; adjust if model needs Y/Z
+    }
   })
 
   return (
@@ -98,7 +157,7 @@ const UavModel3D: React.FC<UavModel3DProps> = ({ onLoad }) => {
   )
 }
 
-// Preload the model
+// Preload
 useLoader.preload(FBXLoader, '/models/Heron_UAV.fbx')
 
 export default UavModel3D

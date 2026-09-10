@@ -6,6 +6,7 @@ import { subscribeWithSelector } from 'zustand/middleware'
 export type EngineMode = 'normal' | 'health' | 'diagnostic'
 export type WorldCameraMode = 'engine_view' | 'uav_follow' | 'uav_free' | 'combined_mission'
 export type FlightPhase = 'climb' | 'cruise' | 'loiter' | 'descend' | 'rtb' | 'ground'
+export type UavMode = 'manual' | 'auto'
 export type FaultType =
   | 'none'
   | 'cooling_degradation'
@@ -16,14 +17,32 @@ export type FaultType =
 
 export type HealthLevel = 'ok' | 'warn' | 'crit'
 export type FaultSeverity = 'mild' | 'moderate' | 'severe'
+export type AlertLevel = 'info' | 'warn' | 'crit'
 
-// ── UAV Context (inputs to engine simulation) ─────────────────────────────
+// ── Flight Controls (commanded inputs — separate from actual UAV state) ────
+export interface FlightControls {
+  throttle_cmd: number   // 0–100 commanded throttle (user input)
+  pitch_cmd: number      // -1 to 1
+  roll_cmd: number       // -1 to 1
+  yaw_cmd: number        // -1 to 1
+}
+
+// ── UAV Context (actual aircraft state — derived from commands + physics) ──
 export interface UAVContext {
   altitude_ft: number        // 1000–30000
-  throttle_pct: number       // 0–100
-  airspeed_kt: number        // derived from throttle+alt
+  throttle_pct: number       // 0–100 commanded (for engine sim input)
+  airspeed_kt: number        // actual, may bleed if thrust insufficient
   heading_deg: number        // 0–359
   phase: FlightPhase
+}
+
+// ── Alert ──────────────────────────────────────────────────────────────────
+export interface Alert {
+  id: string
+  level: AlertLevel
+  title: string
+  detail: string
+  timestamp: number   // sim tick when fired
 }
 
 // ── Engine Telemetry State ────────────────────────────────────────────────
@@ -34,6 +53,9 @@ export interface EngineTelemetry {
   torque_nm: number
   fuel_flow_lph: number
   boost_bar: number
+  // Available thrust (fault-reduced)
+  available_thrust_pct: number
+  available_power_kw: number
   // Cylinder data
   cht_c: [number, number, number, number]
   egt_c: [number, number, number, number]
@@ -132,7 +154,11 @@ export interface TwinStore {
   selectedComponent: string | null
   hoveredComponent: string | null
 
-  // UAV context
+  // UAV control mode
+  uavMode: UavMode
+  flightControls: FlightControls
+
+  // UAV context (actual state)
   uav: UAVContext
 
   // Telemetry (updated at ~5Hz for React, 25Hz internal)
@@ -140,6 +166,9 @@ export interface TwinStore {
 
   // Fault
   fault: FaultState
+
+  // Alerts
+  alerts: Alert[]
 
   // What-If panel
   whatIfOpen: boolean
@@ -169,7 +198,10 @@ export interface TwinStore {
   setWorldCameraMode: (mode: WorldCameraMode) => void
   setSelectedComponent: (id: string | null) => void
   setHoveredComponent: (name: string | null) => void
+  setUavMode: (mode: UavMode) => void
+  setFlightControls: (partial: Partial<FlightControls>) => void
   setUAV: (partial: Partial<UAVContext>) => void
+  updateUavState: (partial: Partial<UAVContext>) => void
   setUAVPhasePreset: (phase: FlightPhase) => void
   injectFault: (type: FaultType, severity: FaultSeverity) => void
   clearFault: () => void
@@ -184,6 +216,16 @@ export interface TwinStore {
   setDemoMode: (on: boolean) => void
   setDemoStep: (step: number) => void
   setPerfLoadMs: (ms: number) => void
+  addAlert: (alert: Alert) => void
+  clearAlerts: () => void
+}
+
+// ── Default Flight Controls ───────────────────────────────────────────────
+const DEFAULT_FLIGHT_CONTROLS: FlightControls = {
+  throttle_cmd: 70,
+  pitch_cmd: 0,
+  roll_cmd: 0,
+  yaw_cmd: 0,
 }
 
 // ── Default UAV Context ───────────────────────────────────────────────────
@@ -211,6 +253,8 @@ const DEFAULT_TELEMETRY: EngineTelemetry = {
   torque_nm: 205,
   fuel_flow_lph: 28,
   boost_bar: 1.6,
+  available_thrust_pct: 100,
+  available_power_kw: 90,
   cht_c: [168, 171, 170, 166],
   egt_c: [720, 735, 728, 718],
   oil_pressure_bar: 4.2,
@@ -269,9 +313,12 @@ export const useTwinStore = create<TwinStore>()(
     worldCameraMode: 'engine_view',
     selectedComponent: null,
     hoveredComponent: null,
+    uavMode: 'auto',
+    flightControls: { ...DEFAULT_FLIGHT_CONTROLS },
     uav: { ...DEFAULT_UAV },
     telemetry: { ...DEFAULT_TELEMETRY },
     fault: { ...DEFAULT_FAULT },
+    alerts: [],
     whatIfOpen: false,
     candidates: [],
     intervention: { ...DEFAULT_INTERVENTION },
@@ -290,15 +337,24 @@ export const useTwinStore = create<TwinStore>()(
     setEngineMode: (mode) => set({ engineMode: mode }),
     setWorldCameraMode: (mode) => set({ worldCameraMode: mode }),
     setSelectedComponent: (id) => set({ selectedComponent: id }),
-
     setHoveredComponent: (name) => set({ hoveredComponent: name }),
+    setUavMode: (mode) => set({ uavMode: mode }),
+    setFlightControls: (partial) => set((s) => ({
+      flightControls: { ...s.flightControls, ...partial },
+    })),
 
     setUAV: (partial) => set((s) => ({
       uav: { ...s.uav, ...partial },
     })),
 
+    // Alias used by UavRemoteControl
+    updateUavState: (partial) => set((s) => ({
+      uav: { ...s.uav, ...partial },
+    })),
+
     setUAVPhasePreset: (phase) => set((s) => ({
       uav: { ...s.uav, ...PHASE_PRESETS[phase] },
+      flightControls: { ...s.flightControls, throttle_cmd: PHASE_PRESETS[phase].throttle_pct ?? s.flightControls.throttle_cmd },
     })),
 
     injectFault: (type, severity) => set((s) => ({
@@ -340,13 +396,16 @@ export const useTwinStore = create<TwinStore>()(
           altitude_ft: Math.max(1000, s.uav.altitude_ft + action.altitude_delta_ft),
           throttle_pct: Math.max(20, Math.min(100, s.uav.throttle_pct + action.throttle_delta_pct)),
         },
+        flightControls: {
+          ...s.flightControls,
+          throttle_cmd: Math.max(20, Math.min(100, s.flightControls.throttle_cmd + action.throttle_delta_pct)),
+        },
         whatIfOpen: false,
       }))
     },
 
     pushHistory: (point) => set((s) => {
       const next = [...s.history, point]
-      // Keep 120 seconds of history at 2Hz = 240 points max
       return { history: next.length > 240 ? next.slice(-240) : next }
     }),
 
@@ -359,10 +418,21 @@ export const useTwinStore = create<TwinStore>()(
 
     setSimRunning: (running) => set({ simRunning: running }),
 
+    addAlert: (alert) => set((s) => {
+      // Deduplicate: don't add if same id already exists
+      if (s.alerts.find(a => a.id === alert.id)) return s
+      const next = [alert, ...s.alerts].slice(0, 50) // keep last 50
+      return { alerts: next }
+    }),
+
+    clearAlerts: () => set({ alerts: [] }),
+
     resetSimulation: () => set({
       uav: { ...DEFAULT_UAV },
+      flightControls: { ...DEFAULT_FLIGHT_CONTROLS },
       telemetry: { ...DEFAULT_TELEMETRY },
       fault: { ...DEFAULT_FAULT },
+      alerts: [],
       whatIfOpen: false,
       candidates: [],
       intervention: { ...DEFAULT_INTERVENTION },
@@ -372,6 +442,7 @@ export const useTwinStore = create<TwinStore>()(
       selectedComponent: null,
       demoMode: false,
       demoStep: 0,
+      uavMode: 'auto',
     }),
 
     setDemoMode: (on) => set({ demoMode: on }),
@@ -382,10 +453,10 @@ export const useTwinStore = create<TwinStore>()(
 
 // ── Selectors (memoized access patterns) ──────────────────────────────────
 export const selectHealthLevel = (pct: number): HealthLevel =>
-  pct >= 75 ? 'ok' : pct >= 50 ? 'warn' : 'crit'
+  pct >= 80 ? 'ok' : pct >= 50 ? 'warn' : 'crit'
 
 export const selectHealthColor = (pct: number): string =>
-  pct >= 75 ? 'var(--color-ok)' : pct >= 50 ? 'var(--color-warn)' : 'var(--color-crit)'
+  pct >= 80 ? 'var(--color-ok)' : pct >= 50 ? 'var(--color-warn)' : 'var(--color-crit)'
 
 export const selectHealthClass = (pct: number): string =>
-  pct >= 75 ? 'health-ok' : pct >= 50 ? 'health-warn' : 'health-crit'
+  pct >= 80 ? 'health-ok' : pct >= 50 ? 'health-warn' : 'health-crit'

@@ -1,11 +1,10 @@
-import React, { useRef, useEffect, Suspense } from 'react'
-import { Canvas } from '@react-three/fiber'
+import React, { useRef, useEffect, Suspense, useMemo } from 'react'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls, Environment, PerspectiveCamera } from '@react-three/drei'
 import * as THREE from 'three'
 import { useTwinStore } from '../../state/twinStore'
 import EngineModel from './EngineModel'
 import EngineHotspots from './EngineHotspots'
-import EngineHealthOverlay from './EngineHealthOverlay'
 
 const LoadingScreen: React.FC = () => (
   <div className="absolute inset-0 flex flex-col items-center justify-center bg-void z-10 gap-4">
@@ -17,10 +16,10 @@ const LoadingScreen: React.FC = () => (
     </div>
     <div className="text-center">
       <div className="font-mono text-[10px] tracking-widest text-accent mb-1">LOADING ENGINE MODEL</div>
-      <div className="font-mono text-[8px] tracking-widest text-text-dim">Rotax 915 iS · Reference Asset</div>
     </div>
   </div>
 )
+
 
 class SceneErrorBoundary extends React.Component<{ children: React.ReactNode }, { error: string | null }> {
   constructor(props: { children: React.ReactNode }) {
@@ -51,11 +50,9 @@ const EngineScene: React.FC = () => {
   const handleLoad = () => { setPerfLoadMs(Date.now() - loadStartRef.current) }
 
   return (
-    <div className="w-full h-full relative bg-[#010103]">
+    <div className="w-full h-full relative bg-[#03060a]">
       <SceneErrorBoundary>
         <Suspense fallback={<LoadingScreen />}>
-          
-          {/* Main Engine Canvas */}
           <Canvas
             gl={{
               antialias: true,
@@ -67,9 +64,9 @@ const EngineScene: React.FC = () => {
             style={{ position: 'absolute', inset: 0, zIndex: 1 }}
             onPointerMissed={() => setSelected(null)}
           >
-            <PerspectiveCamera makeDefault fov={38} position={[0, 1.2, 4.5]} near={0.01} far={200} />
+            <PerspectiveCamera makeDefault fov={38} position={[0, 1.0, 3.5]} near={0.01} far={200} />
 
-            {/* Clean Studio Lighting rig */}
+            {/* Lighting */}
             <directionalLight position={[3, 6, 4]} intensity={1.6} color="#d0e8ff" castShadow shadow-mapSize={[1024, 1024]} />
             <directionalLight position={[-4, 2, -2]} intensity={0.5} color="#2060a0" />
             <pointLight position={[2, -1, -3]} intensity={0.8} color="#004488" />
@@ -97,32 +94,28 @@ const EngineScene: React.FC = () => {
               makeDefault
             />
           </Canvas>
-
         </Suspense>
       </SceneErrorBoundary>
 
       {/* UI Overlays */}
-      <div className="absolute inset-0 z-10 pointer-events-none p-4 flex flex-col justify-between items-end">
-        
-        {/* Top-Right: Camera / Inspection Modes (Placeholder) */}
-        <div className="flex gap-1 pointer-events-auto bg-[#090910]/80 border border-tech rounded p-1 backdrop-blur-sm">
-          <button className="px-3 py-1 font-mono text-[9px] text-accent bg-accent/20 border border-accent/50 rounded uppercase tracking-wider">External</button>
-          <button className="px-3 py-1 font-mono text-[9px] text-[#7a9ab0] hover:text-white uppercase tracking-wider">Exploded</button>
-          <button className="px-3 py-1 font-mono text-[9px] text-[#7a9ab0] hover:text-white uppercase tracking-wider">Section</button>
+      <div className="absolute inset-0 z-10 pointer-events-none p-3">
+        {/* Title Badge */}
+        <div className="flex items-center gap-2 mb-2">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-accent)" strokeWidth="2">
+            <path d="M12 2L2 22h20L12 2z" />
+          </svg>
+          <span className="font-mono text-[10px] text-text-pri font-bold uppercase tracking-widest">3D ENGINE VIEW</span>
         </div>
-
-        {/* Right Edge: Health Overlay */}
-        <div className="pointer-events-auto">
-          <EngineHealthOverlay />
-        </div>
-        
       </div>
 
       {/* Selected Part UI overlay (Bottom Center) */}
       {selectedComp && (
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 bg-black/70 border border-accent px-4 py-2 flex items-center gap-2 backdrop-blur shadow-[0_0_10px_rgba(102,204,255,0.3)]">
-          <div className="w-1.5 h-1.5 rounded-full bg-accent shadow-[0_0_6px_var(--color-accent)]" />
-          <span className="font-mono text-[12px] tracking-widest text-white">
+        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 bg-panel/90 border border-border-tech px-4 py-2 flex items-center gap-2 backdrop-blur rounded-full shadow-[0_0_15px_rgba(0,0,0,0.5)]">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--color-accent)" strokeWidth="2">
+            <circle cx="12" cy="12" r="10" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <span className="font-mono text-[10px] tracking-widest text-text-pri">
             <span className="text-[#8899aa]">Selected Part:</span>{' '}
             <span className="font-bold text-accent">
               {selectedComp.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}

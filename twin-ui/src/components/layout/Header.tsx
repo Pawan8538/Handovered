@@ -3,7 +3,7 @@ import { useTwinStore } from '../../state/twinStore'
 import FaultSimulationModal from '../diagnosis/FaultSimulationModal'
 
 const Header: React.FC = () => {
-  const { fault, simRunning, perfFps, uav, resetSimulation, setDemoMode, demoMode } = useTwinStore()
+  const { fault, simRunning, perfFps, resetSimulation, setDemoMode, demoMode } = useTwinStore()
   const [time, setTime] = useState(new Date())
   const [isFaultModalOpen, setIsFaultModalOpen] = useState(false)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -18,160 +18,103 @@ const Header: React.FC = () => {
   const statusClass = faultActive ? 'health-crit' : simRunning ? 'health-ok' : 'health-warn'
 
   return (
-    <header
-      className="area-header panel flex items-center justify-between px-3 border-b"
-      style={{ borderColor: 'var(--color-border-tech)', background: 'var(--color-void)', borderBottom: '1px solid var(--color-border-tech)' }}
-    >
+    <header className="w-full h-full panel flex items-center justify-between px-4 rounded-lg border border-border-tech bg-panel/90 backdrop-blur">
+      
       {/* ── Left: Branding ── */}
       <div className="flex items-center gap-4">
         {/* DRDO badge */}
         <div className="flex items-center gap-2">
           <div style={{
-            width: 22, height: 22, border: '1px solid var(--color-accent)',
+            width: 20, height: 20, border: '1px solid var(--color-accent)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 8, fontFamily: 'var(--font-mono)', color: 'var(--color-accent)',
-            letterSpacing: '0.05em', lineHeight: 1.1, textAlign: 'center'
+            fontSize: 7, fontFamily: 'var(--font-mono)', color: 'var(--color-accent)',
+            letterSpacing: '0.05em', lineHeight: 1, textAlign: 'center'
           }}>
             DR<br/>DO
           </div>
-          <div style={{ width: 1, height: 18, background: 'var(--color-border-tech)' }} />
+          <div className="w-px h-5 bg-border-tech" />
         </div>
 
         {/* Title */}
         <div className="flex items-center gap-2">
-          <span style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 12,
-            fontWeight: 700,
-            letterSpacing: '0.12em',
-            color: 'var(--color-accent)',
-          }}>
-            ROTAX-915
-          </span>
-          <span style={{ color: 'var(--color-border-tech)', fontSize: 10 }}>//</span>
-          <span style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 10,
-            letterSpacing: '0.14em',
-            color: 'var(--color-text-sec)',
-          }}>
-            AERO-PISTON ENGINE DIGITAL TWIN
-          </span>
-          <span style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 8,
-            letterSpacing: '0.1em',
-            color: 'var(--color-text-dim)',
-            padding: '1px 5px',
-            border: '1px solid var(--color-border-dim)',
-            marginLeft: 4,
-          }}>
-            SIH2026 · PS26054
+          <span className="font-mono text-[13px] font-bold tracking-[0.12em] text-accent">ROTAX-915</span>
+          <span className="text-border-tech text-[10px]">/</span>
+          <span className="font-mono text-[10px] tracking-[0.14em] text-text-sec">AERO-PISTON ENGINE DIGITAL TWIN</span>
+          <span className="font-mono text-[9px] tracking-[0.1em] text-text-dim px-1.5 py-0.5 border border-border-dim ml-2 rounded-sm">
+            S/N: 2826 - P526054
           </span>
         </div>
 
         {/* System Status */}
-        <div className="flex items-center gap-2 ml-4">
+        <div className="flex items-center gap-2 ml-4 bg-void/50 px-2 py-0.5 rounded border border-border-tech">
           <span className="status-dot live" />
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: '0.16em', color: 'var(--color-text-dim)' }}>
-            SYS:
-          </span>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: '0.14em' }} className={statusClass}>
-            {systemStatus}
-          </span>
+          <span className="font-mono text-[9px] tracking-[0.14em] text-text-dim">SYS:</span>
+          <span className={`font-mono text-[9px] tracking-[0.14em] ${statusClass}`}>{systemStatus}</span>
         </div>
       </div>
 
-      {/* ── Center: Flight info ── */}
-      <div className="flex items-center gap-5">
-        <StatusPill label="ALT" value={`${Math.round(uav.altitude_ft / 1000 * 10) / 10}k ft`} />
-        <StatusPill label="THR" value={`${Math.round(uav.throttle_pct)}%`} warn={uav.throttle_pct > 90} />
-        <StatusPill label="IAS" value={`${Math.round(uav.airspeed_kt)} kt`} />
-        <StatusPill label="PHASE" value={uav.phase.toUpperCase()} />
+      {/* ── Center: Remote Control Button ── */}
+      <div className="flex-1 flex justify-center">
+        <button className="flex items-center gap-2 px-6 py-1 rounded-full border border-accent text-accent font-mono text-[9px] tracking-[0.15em] uppercase hover:bg-accent-glow transition-colors shadow-[0_0_10px_rgba(0,200,240,0.15)]">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="12" cy="12" r="10" />
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 2v2m0 16v2m10-10h-2M4 12H2" />
+          </svg>
+          REMOTE
+        </button>
       </div>
 
-      {/* ── Right: System indicators ── */}
+      {/* ── Right: System indicators & Actions ── */}
       <div className="flex items-center gap-4">
-        {/* Fault indicator */}
-        {faultActive && (
-          <div className="flex items-center gap-1 glow-crit" style={{
-            padding: '2px 8px', border: '1px solid var(--color-crit)',
-            background: 'var(--color-crit-dim)', borderRadius: 2,
-          }}>
-            <span className="status-dot crit" />
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: '0.14em', color: 'var(--color-crit)' }}>
-              FAULT ACTIVE
-            </span>
-          </div>
-        )}
-
+        
         {/* Sim indicator */}
-        <div className="flex items-center gap-1">
-          <span className={`status-dot ${simRunning ? 'live' : 'warn'}`} />
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: '0.14em', color: 'var(--color-text-sec)' }}>
+        <div className="flex items-center gap-1.5 bg-void/50 px-2 py-1 rounded border border-border-tech">
+          <span className={`w-1.5 h-1.5 rounded-full ${simRunning ? 'bg-ok shadow-[0_0_6px_var(--color-ok)]' : 'bg-warn'}`} />
+          <span className="font-mono text-[9px] tracking-[0.12em] text-text-sec">
             {simRunning ? 'SIM ACTIVE' : 'SIM PAUSED'}
           </span>
         </div>
 
         {/* FPS */}
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--color-text-dim)' }}>
-          {perfFps.toFixed(0)} FPS
-        </span>
+        <span className="font-mono text-[9px] text-text-dim w-10 text-right">{perfFps.toFixed(0)} FPS</span>
 
-        {/* Clock */}
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--color-text-dim)', letterSpacing: '0.1em' }}>
-          {time.toUTCString().slice(17, 25)} UTC
+        {/* Clock — IST (UTC+5:30) */}
+        <span className="font-mono text-[9px] text-text-pri tracking-[0.1em]">
+          {new Date(time.getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(11, 19)} IST
         </span>
 
         {/* Divider */}
-        <div style={{ width: 1, height: 16, background: 'var(--color-border-dim)' }} />
+        <div className="w-px h-4 bg-border-tech mx-1" />
 
-        {/* Fault Lab Button */}
-        <button
-          className="btn"
-          onClick={() => setIsFaultModalOpen(true)}
-          style={{ fontSize: 9, padding: '3px 8px', borderColor: 'var(--color-warn)', color: 'var(--color-warn)' }}
-        >
-          FAULT LAB
-        </button>
-
-        {/* Demo button */}
-        <button
-          className={`btn ${demoMode ? 'btn-active' : ''}`}
-          onClick={() => setDemoMode(!demoMode)}
-          style={{ fontSize: 9, padding: '3px 8px' }}
-        >
-          {demoMode ? '▶ DEMO' : 'DEMO'}
-        </button>
-
-        {/* Reset */}
-        <button
-          className="btn"
-          onClick={resetSimulation}
-          style={{ fontSize: 9, padding: '3px 8px' }}
-        >
-          RESET
-        </button>
+        {/* Action Buttons */}
+        <div className="flex gap-1.5">
+          <button
+            onClick={() => setIsFaultModalOpen(true)}
+            className="px-3 py-1 font-mono text-[8px] uppercase tracking-wider rounded border border-warn text-warn hover:bg-warn-dim transition-colors"
+          >
+            FAULT LAB
+          </button>
+          
+          <button
+            onClick={() => setDemoMode(!demoMode)}
+            className={`px-3 py-1 font-mono text-[8px] uppercase tracking-wider rounded border border-border-tech text-text-sec transition-colors ${demoMode ? 'bg-accent/20 border-accent text-accent' : 'hover:bg-border-dim'}`}
+          >
+            {demoMode ? '▶ DEMO' : 'DEMO'}
+          </button>
+          
+          <button
+            onClick={resetSimulation}
+            className="px-3 py-1 font-mono text-[8px] uppercase tracking-wider rounded border border-border-tech text-text-sec hover:bg-border-dim transition-colors"
+          >
+            RESET
+          </button>
+        </div>
       </div>
 
       <FaultSimulationModal isOpen={isFaultModalOpen} onClose={() => setIsFaultModalOpen(false)} />
     </header>
   )
 }
-
-// ── Status pill ────────────────────────────────────────────────────────────
-const StatusPill: React.FC<{ label: string; value: string; warn?: boolean }> = ({ label, value, warn }) => (
-  <div className="flex items-center gap-1">
-    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.16em', color: 'var(--color-text-dim)' }}>
-      {label}
-    </span>
-    <span style={{
-      fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 600,
-      color: warn ? 'var(--color-warn)' : 'var(--color-text-pri)',
-    }}>
-      {value}
-    </span>
-  </div>
-)
 
 export default Header
