@@ -6,9 +6,10 @@ interface DashboardLayoutProps {
   center: React.ReactNode
   right: React.ReactNode
   bottom: React.ReactNode
+  children?: React.ReactNode
 }
 
-const DashboardLayout: React.FC<DashboardLayoutProps> = ({ left, center, right, bottom }) => {
+const DashboardLayout: React.FC<DashboardLayoutProps> = ({ left, center, right, bottom, children }) => {
   return (
     <div className="dashboard-grid">
       {/* Header */}
@@ -50,7 +51,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ left, center, right, 
         {right}
       </aside>
 
-      {/* Bottom — Telemetry + Fault Lab + What-If */}
       <section
         className="area-bottom"
         style={{
@@ -62,6 +62,8 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ left, center, right, 
       >
         {bottom}
       </section>
+
+      {children}
     </div>
   )
 }

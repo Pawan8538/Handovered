@@ -106,13 +106,12 @@ const ViewportHints: React.FC = () => {
         fontFamily: 'var(--font-mono)', fontSize: 8,
         letterSpacing: '0.1em',
         color: engineMode === 'normal' ? 'var(--color-text-dim)'
-             : engineMode === 'health' ? 'var(--color-ok)'
-             : 'var(--color-accent)',
+          : engineMode === 'health' ? 'var(--color-ok)'
+            : 'var(--color-accent)',
         background: 'rgba(3,3,5,0.7)', padding: '3px 8px',
-        border: `1px solid ${
-          engineMode === 'normal' ? 'var(--color-border-dim)'
-        : engineMode === 'health' ? 'var(--color-ok-dim)'
-        : 'var(--color-accent-dim)'}`,
+        border: `1px solid ${engineMode === 'normal' ? 'var(--color-border-dim)'
+            : engineMode === 'health' ? 'var(--color-ok-dim)'
+              : 'var(--color-accent-dim)'}`,
       }}>
         MODE: {engineMode.toUpperCase()}
       </span>
@@ -123,6 +122,8 @@ const ViewportHints: React.FC = () => {
 // ── Main Scene ────────────────────────────────────────────────────────────
 const EngineScene: React.FC = () => {
   const setPerfLoadMs = useTwinStore((s) => s.setPerfLoadMs)
+  const selectedComp = useTwinStore((s) => s.selectedComponent)
+  const setSelected = useTwinStore((s) => s.setSelectedComponent)
   const loadStartRef = useRef(Date.now())
 
   useEffect(() => {
@@ -147,6 +148,7 @@ const EngineScene: React.FC = () => {
             }}
             shadows
             style={{ background: '#030305' }}
+            onPointerMissed={() => setSelected(null)}
           >
             {/* Camera */}
             <PerspectiveCamera makeDefault fov={38} position={[0, 1.2, 4.5]} near={0.01} far={200} />
@@ -198,6 +200,38 @@ const EngineScene: React.FC = () => {
       <div style={{ position: 'absolute', top: 8, right: 8, zIndex: 10 }}>
         <EngineModeToggle />
       </div>
+
+      {/* Selected Part UI overlay */}
+      {selectedComp && (
+        <div style={{
+          position: 'absolute',
+          bottom: 40,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          zIndex: 10,
+          background: 'rgba(0, 0, 0, 0.7)',
+          border: '1px solid #66CCFF',
+          padding: '8px 16px',
+          boxShadow: '0 0 10px rgba(102, 204, 255, 0.3)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          backdropFilter: 'blur(4px)',
+        }}>
+          <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#66CCFF', boxShadow: '0 0 6px #66CCFF' }} />
+          <span style={{
+            fontFamily: 'var(--font-mono)',
+            fontSize: 12,
+            letterSpacing: '0.1em',
+            color: '#ffffff',
+          }}>
+            <span style={{ color: '#8899aa' }}>Selected Part:</span>{' '}
+            <span style={{ fontWeight: 700, color: '#66CCFF' }}>
+              {selectedComp.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}
+            </span>
+          </span>
+        </div>
+      )}
 
       {/* Bottom hints */}
       <ViewportHints />
