@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useTwinStore } from '../../state/twinStore'
+import FaultSimulationModal from '../diagnosis/FaultSimulationModal'
 
 const Header: React.FC = () => {
   const { fault, simRunning, perfFps, uav, resetSimulation, setDemoMode, demoMode } = useTwinStore()
   const [time, setTime] = useState(new Date())
+  const [isFaultModalOpen, setIsFaultModalOpen] = useState(false)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   useEffect(() => {
@@ -124,6 +126,15 @@ const Header: React.FC = () => {
         {/* Divider */}
         <div style={{ width: 1, height: 16, background: 'var(--color-border-dim)' }} />
 
+        {/* Fault Lab Button */}
+        <button
+          className="btn"
+          onClick={() => setIsFaultModalOpen(true)}
+          style={{ fontSize: 9, padding: '3px 8px', borderColor: 'var(--color-warn)', color: 'var(--color-warn)' }}
+        >
+          FAULT LAB
+        </button>
+
         {/* Demo button */}
         <button
           className={`btn ${demoMode ? 'btn-active' : ''}`}
@@ -142,6 +153,8 @@ const Header: React.FC = () => {
           RESET
         </button>
       </div>
+
+      <FaultSimulationModal isOpen={isFaultModalOpen} onClose={() => setIsFaultModalOpen(false)} />
     </header>
   )
 }

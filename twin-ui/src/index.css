@@ -300,23 +300,23 @@ html, body, #root {
   animation: value-flash 0.15s ease;
 }
 
-/* ── Dashboard grid ──────────────────────────────── */
+/* ── Grid System ─────────────────────────────────── */
 .dashboard-grid {
   display: grid;
-  grid-template-rows: 38px 1fr 200px;
-  grid-template-columns: 240px 1fr 290px;
-  grid-template-areas:
-    "header  header  header"
-    "left    center  right"
-    "bottom  bottom  bottom";
   width: 100vw;
   height: 100vh;
-  gap: 0;
-  overflow: hidden;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 44px 1fr 240px;
+  grid-template-areas:
+    "header header"
+    "uav    engine"
+    "bottom bottom";
 }
 
 .area-header { grid-area: header; }
-.area-left   { grid-area: left;   overflow-y: auto; }
+.area-uav    { grid-area: uav; position: relative; overflow: hidden; border-right: 1px solid var(--color-border-tech); }
+.area-engine { grid-area: engine; position: relative; overflow: hidden; }
+.area-bottom { grid-area: bottom; position: relative; overflow: hidden; border-top: 1px solid var(--color-border-tech); }
 .area-center { grid-area: center; position: relative; }
 .area-right  { grid-area: right;  overflow-y: auto; }
 .area-bottom { grid-area: bottom; overflow: hidden; }

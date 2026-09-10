@@ -4,6 +4,7 @@ import { subscribeWithSelector } from 'zustand/middleware'
 // ── Types ──────────────────────────────────────────────────────────────────
 
 export type EngineMode = 'normal' | 'health' | 'diagnostic'
+export type WorldCameraMode = 'engine_view' | 'uav_follow' | 'uav_free' | 'combined_mission'
 export type FlightPhase = 'climb' | 'cruise' | 'loiter' | 'descend' | 'rtb' | 'ground'
 export type FaultType =
   | 'none'
@@ -127,6 +128,7 @@ export interface TelemetryPoint {
 export interface TwinStore {
   // Engine 3D state
   engineMode: EngineMode
+  worldCameraMode: WorldCameraMode
   selectedComponent: string | null
   hoveredComponent: string | null
 
@@ -164,7 +166,8 @@ export interface TwinStore {
 
   // Actions
   setEngineMode: (mode: EngineMode) => void
-  setSelectedComponent: (name: string | null) => void
+  setWorldCameraMode: (mode: WorldCameraMode) => void
+  setSelectedComponent: (id: string | null) => void
   setHoveredComponent: (name: string | null) => void
   setUAV: (partial: Partial<UAVContext>) => void
   setUAVPhasePreset: (phase: FlightPhase) => void
@@ -261,7 +264,9 @@ const PHASE_PRESETS: Record<FlightPhase, Partial<UAVContext>> = {
 // ── Store ─────────────────────────────────────────────────────────────────
 export const useTwinStore = create<TwinStore>()(
   subscribeWithSelector((set, get) => ({
-    engineMode: 'health',
+    // Initial State
+    engineMode: 'normal',
+    worldCameraMode: 'engine_view',
     selectedComponent: null,
     hoveredComponent: null,
     uav: { ...DEFAULT_UAV },
@@ -281,9 +286,10 @@ export const useTwinStore = create<TwinStore>()(
     perfRecMs: 0,
     perfLoadMs: 0,
 
+    // Actions
     setEngineMode: (mode) => set({ engineMode: mode }),
-
-    setSelectedComponent: (name) => set({ selectedComponent: name }),
+    setWorldCameraMode: (mode) => set({ worldCameraMode: mode }),
+    setSelectedComponent: (id) => set({ selectedComponent: id }),
 
     setHoveredComponent: (name) => set({ hoveredComponent: name }),
 

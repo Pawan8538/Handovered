@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react'
 import DashboardLayout from './components/layout/DashboardLayout'
-import LeftPanel from './components/layout/LeftPanel'
-import RightPanel from './components/dashboard/RightPanel'
+import UavScene from './components/uav/UavScene'
 import EngineScene from './components/engine/EngineScene'
 import BottomPanel from './components/layout/BottomPanel'
 import PerfMonitor from './components/common/PerfMonitor'
@@ -21,9 +20,8 @@ const App: React.FC = () => {
 
   return (
     <DashboardLayout
-      left={<LeftPanel />}
-      center={<EngineScene />}
-      right={<RightPanel />}
+      leftHalf={<UavScene />}
+      rightHalf={<EngineScene />}
       bottom={<BottomPanel />}
     >
       <PerfMonitor />
