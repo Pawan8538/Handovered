@@ -12,8 +12,8 @@ interface EngineModelProps {
   onLoad?: () => void
 }
 
-// BASE: Earthy rocky mountain tone — warm olive/gray-brown, matches terrain palette
-const BASE_COLOR    = new THREE.Color(0x66695b)  // earthy rocky olive-gray
+// BASE: Muted sage/slate green-gray — desaturated olive-gray, matte finish
+const BASE_COLOR    = new THREE.Color(0x8F9C93)  // sage green-gray
 const SELECT_COLOR  = new THREE.Color(0x66CCFF)  // light blue selection highlight
 const HEAT_COLOR    = new THREE.Color(0xff4400)  // fault heat warm red-orange
 const HEAT_EMISSIVE = new THREE.Color(0xff2200)  // emissive heat glow
@@ -48,7 +48,7 @@ const EngineModel: React.FC<EngineModelProps> = ({ onLoad }) => {
 
     const maxDim = Math.max(size.x, size.y, size.z)
     if (maxDim > 0) {
-      clone.scale.setScalar(4.0 / maxDim)
+      clone.scale.setScalar(7.0 / maxDim)
     }
 
     const box2 = new THREE.Box3().setFromObject(clone)
@@ -79,17 +79,17 @@ const EngineModel: React.FC<EngineModelProps> = ({ onLoad }) => {
         if (!mat) return
         mat.side = THREE.FrontSide
 
-        // Assign earthy rocky mountain base color
+        // Assign muted sage/slate green-gray base color
         if ('color' in mat) {
           const m = mat as THREE.MeshStandardMaterial
           m.color.copy(BASE_COLOR)
         }
 
-        // PBR: natural rocky matte finish
+        // PBR: non-metallic matte finish
         if ('metalness' in mat) {
           const m = mat as THREE.MeshStandardMaterial
-          m.metalness = 0.05   // nearly non-metallic — like rock
-          m.roughness = 0.80   // high roughness — matte/rocky surface
+          m.metalness = 0.15   // low metalness
+          m.roughness = 0.65   // medium-high roughness
           m.envMapIntensity = 0.4  // subtle ambient
         }
 

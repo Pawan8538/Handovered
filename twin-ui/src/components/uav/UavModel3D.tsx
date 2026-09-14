@@ -20,7 +20,7 @@ const UavModel3D: React.FC<UavModel3DProps> = ({ onLoad }) => {
     console.group('[UAV] FBX Hierarchy')
     c.traverse((obj) => {
       const indent = '  '.repeat(obj.userData._depth ?? 0)
-      console.log(`${indent}[${obj.type}] name="${obj.name}" uuid=${obj.uuid.slice(0,8)}`)
+      console.log(`${indent}[${obj.type}] name="${obj.name}" uuid=${obj.uuid.slice(0, 8)}`)
     })
     console.groupEnd()
 
@@ -39,19 +39,10 @@ const UavModel3D: React.FC<UavModel3DProps> = ({ onLoad }) => {
       }
     })
 
-    // Fallback: if no name match, find the Object3D with the most children at the front of the model
+    // Fallback disabled: if no name match, we won't spin anything.
+    // (The previous fallback was accidentally spinning the entire drone fuselage).
     if (!bestPropCandidate) {
-      let maxChildren = 0
-      c.traverse((obj) => {
-        if (obj === c) return
-        if (obj.children.length > maxChildren && obj instanceof THREE.Group) {
-          maxChildren = obj.children.length
-          bestPropCandidate = obj
-        }
-      })
-      if (bestPropCandidate) {
-        console.warn('[UAV] No prop name found — using heuristic candidate:', (bestPropCandidate as THREE.Object3D).name)
-      }
+      console.warn('[UAV] No prop name found — propeller animation disabled.')
     }
 
     propRef.current = bestPropCandidate
@@ -61,12 +52,15 @@ const UavModel3D: React.FC<UavModel3DProps> = ({ onLoad }) => {
     const size = new THREE.Vector3()
     box.getSize(size)
     const maxDim = Math.max(size.x, size.y, size.z)
-    if (maxDim > 0) c.scale.setScalar(4.8 / maxDim)
+    if (maxDim > 0) c.scale.setScalar(14.0 / maxDim)
 
     const box2 = new THREE.Box3().setFromObject(c)
     const center = new THREE.Vector3()
     box2.getCenter(center)
     c.position.sub(center)
+
+    // Rotate the model so its nose points North (-Z) instead of Left (-X)
+    c.rotation.y = -Math.PI / 2
 
     // ── Materials: clean monochromatic UAV look ────────────────────────
     c.traverse((obj) => {
@@ -119,21 +113,21 @@ const UavModel3D: React.FC<UavModel3DProps> = ({ onLoad }) => {
 
     // 1. UAV attitude from flight controls
     const targetPitch = flightControls.pitch_cmd * 0.25   // max ±14°
-    const targetRoll  = flightControls.roll_cmd  * 0.35   // max ±20°
-    const targetYaw   = flightControls.yaw_cmd   * 0.15   // max ±9°
+    const targetRoll = flightControls.roll_cmd * 0.35   // max ±20°
+    const targetYaw = flightControls.yaw_cmd * 0.15   // max ±9°
 
     // Phase-based pitch override in auto mode
     const mode = useTwinStore.getState().uavMode
     let autoPitch = 0
     if (mode === 'auto') {
-      if (uav.phase === 'climb')   autoPitch =  0.18
+      if (uav.phase === 'climb') autoPitch = 0.18
       if (uav.phase === 'descend') autoPitch = -0.12
-      if (uav.phase === 'rtb')     autoPitch = -0.08
+      if (uav.phase === 'rtb') autoPitch = -0.08
     }
 
     const finalPitch = mode === 'auto' ? autoPitch : targetPitch
-    const finalRoll  = mode === 'auto' ? 0 : targetRoll
-    const finalYaw   = mode === 'auto' ? 0 : targetYaw
+    const finalRoll = mode === 'auto' ? 0 : targetRoll
+    const finalYaw = mode === 'auto' ? 0 : targetYaw
 
     groupRef.current.rotation.x = THREE.MathUtils.lerp(groupRef.current.rotation.x, finalPitch, 0.08)
     groupRef.current.rotation.z = THREE.MathUtils.lerp(groupRef.current.rotation.z, finalRoll, 0.08)
