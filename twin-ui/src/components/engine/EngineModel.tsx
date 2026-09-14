@@ -6,17 +6,17 @@ import * as THREE from 'three'
 import { useTwinStore } from '../../state/twinStore'
 import type { EngineMode, EngineTelemetry } from '../../state/twinStore'
 import type { ThreeEvent } from '@react-three/fiber'
-import { COMPONENT_MAP } from '../../data/engineComponentMap'
+import { COMPONENT_MAP, FAULT_COMPONENT_MAP } from '../../data/engineComponentMap'
 
 interface EngineModelProps {
   onLoad?: () => void
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// COLOR CONFIGURATION
-// ─────────────────────────────────────────────────────────────────────────────
-const BASE_COLOR = new THREE.Color(0xA8BDBF); // Monochromatic pale blue-grey
-const SELECT_COLOR = new THREE.Color(0x66CCFF); // Light blue highlight
+// BASE: Muted sage/slate green-gray — desaturated olive-gray, matte finish
+const BASE_COLOR    = new THREE.Color(0x8F9C93)  // sage green-gray
+const SELECT_COLOR  = new THREE.Color(0x66CCFF)  // light blue selection highlight
+const HEAT_COLOR    = new THREE.Color(0xff4400)  // fault heat warm red-orange
+const HEAT_EMISSIVE = new THREE.Color(0xff2200)  // emissive heat glow
 
 // ── Main component ────────────────────────────────────────────────────────
 const EngineModel: React.FC<EngineModelProps> = ({ onLoad }) => {
@@ -31,6 +31,7 @@ const EngineModel: React.FC<EngineModelProps> = ({ onLoad }) => {
   const hoveredComp  = useTwinStore((s) => s.hoveredComponent)
   const setSelected  = useTwinStore((s) => s.setSelectedComponent)
   const setHovered   = useTwinStore((s) => s.setHoveredComponent)
+  const fault        = useTwinStore((s) => s.fault)
 
   // ── Clone + material setup on first load ─────────────────────────────
   useEffect(() => {
@@ -47,7 +48,7 @@ const EngineModel: React.FC<EngineModelProps> = ({ onLoad }) => {
 
     const maxDim = Math.max(size.x, size.y, size.z)
     if (maxDim > 0) {
-      clone.scale.setScalar(4.0 / maxDim)
+      clone.scale.setScalar(7.0 / maxDim)
     }
 
     const box2 = new THREE.Box3().setFromObject(clone)
@@ -78,18 +79,18 @@ const EngineModel: React.FC<EngineModelProps> = ({ onLoad }) => {
         if (!mat) return
         mat.side = THREE.FrontSide
 
-        // Assign base pale blue-grey color
+        // Assign muted sage/slate green-gray base color
         if ('color' in mat) {
           const m = mat as THREE.MeshStandardMaterial
           m.color.copy(BASE_COLOR)
         }
 
-        // PBR properties for matte finish
+        // PBR: non-metallic matte finish
         if ('metalness' in mat) {
           const m = mat as THREE.MeshStandardMaterial
-          m.metalness = 0.15 // low metalness
-          m.roughness = 0.65 // medium-high roughness
-          m.envMapIntensity = 0.8 // subtle ambient
+          m.metalness = 0.15   // low metalness
+          m.roughness = 0.65   // medium-high roughness
+          m.envMapIntensity = 0.4  // subtle ambient
         }
 
         // Clear emissive entirely
@@ -109,8 +110,22 @@ const EngineModel: React.FC<EngineModelProps> = ({ onLoad }) => {
   }, [fbx])
 
   // ── Per-frame rendering ──────────────────────────────────────────────
-  useFrame(() => {
+  useFrame((state) => {
     if (!cloneRef.current || !ready) return
+
+    // Determine which mesh names are currently fault-highlighted
+    const faultActive = fault.active && fault.type !== 'none'
+    const faultedMeshNames: Set<string> = new Set(
+      faultActive ? (FAULT_COMPONENT_MAP[fault.type] ?? []) : []
+    )
+
+    // Pulsing heat intensity (0.15 to 0.45) based on fault severity
+    const severityIntensity = fault.severity === 'severe' ? 0.45
+      : fault.severity === 'moderate' ? 0.30
+      : 0.18
+    const heatPulse = faultActive
+      ? severityIntensity * (0.7 + 0.3 * Math.sin(state.clock.elapsedTime * 3))
+      : 0
 
     try {
       cloneRef.current.traverse((obj) => {
@@ -118,6 +133,7 @@ const EngineModel: React.FC<EngineModelProps> = ({ onLoad }) => {
 
         const name = obj.name
         const isSelected = name === selectedComp
+        const isFaulted  = faultedMeshNames.has(name)
 
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
         mats.forEach((mat: THREE.Material) => {
@@ -126,31 +142,36 @@ const EngineModel: React.FC<EngineModelProps> = ({ onLoad }) => {
           if ('color' in mat && 'emissive' in mat) {
             const m = mat as THREE.MeshStandardMaterial
             if (isSelected) {
-               m.color.copy(SELECT_COLOR)
-               m.emissive.copy(SELECT_COLOR)
-               m.emissiveIntensity = 0.4
+              // Selection overrides everything
+              m.color.copy(SELECT_COLOR)
+              m.emissive.copy(SELECT_COLOR)
+              m.emissiveIntensity = 0.4
+            } else if (isFaulted) {
+              // Fault heat: warm red-orange color + pulsing emissive glow
+              m.color.copy(HEAT_COLOR)
+              m.emissive.copy(HEAT_EMISSIVE)
+              m.emissiveIntensity = heatPulse
             } else {
-               m.color.copy(BASE_COLOR)
-               m.emissive.setHex(0x000000)
-               m.emissiveIntensity = 0
+              // Normal: base pale blue-grey
+              m.color.copy(BASE_COLOR)
+              m.emissive.setHex(0x000000)
+              m.emissiveIntensity = 0
             }
           }
 
-          // Handle diagnostic transparency if needed.
           if (engineMode === 'diagnostic') {
-              mat.transparent = true
-              mat.opacity = 0.3
-              mat.depthWrite = false
+            mat.transparent = true
+            mat.opacity = 0.3
+            mat.depthWrite = false
           } else {
-              mat.transparent = false
-              mat.opacity = 1
-              mat.depthWrite = true
+            mat.transparent = false
+            mat.opacity = 1
+            mat.depthWrite = true
           }
           mat.needsUpdate = true
         })
       })
-    } catch (_) {
-    }
+    } catch (_) {}
   })
 
   // ── Pointer events ───────────────────────────────────────────────────

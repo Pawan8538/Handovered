@@ -1,10 +1,9 @@
 import React, { useEffect } from 'react'
 import DashboardLayout from './components/layout/DashboardLayout'
-import LeftPanel from './components/layout/LeftPanel'
-import RightPanel from './components/dashboard/RightPanel'
+import UavScene from './components/uav/UavScene'
 import EngineScene from './components/engine/EngineScene'
+import EngineRightSidebar from './components/layout/EngineRightSidebar'
 import BottomPanel from './components/layout/BottomPanel'
-import PerfMonitor from './components/common/PerfMonitor'
 import { useTwinStore } from './state/twinStore'
 import { useTelemetryLoop } from './simulation/useTelemetryLoop'
 import { useDemoRunner } from './simulation/useDemoRunner'
@@ -21,13 +20,11 @@ const App: React.FC = () => {
 
   return (
     <DashboardLayout
-      left={<LeftPanel />}
-      center={<EngineScene />}
-      right={<RightPanel />}
+      leftHalf={<UavScene />}
+      rightHalf={<EngineScene />}
+      rightSidebar={<EngineRightSidebar />}
       bottom={<BottomPanel />}
-    >
-      <PerfMonitor />
-    </DashboardLayout>
+    />
   )
 }
 

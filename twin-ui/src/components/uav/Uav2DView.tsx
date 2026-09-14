@@ -4,46 +4,33 @@ import { useTwinStore } from '../../state/twinStore'
 const Uav2DView: React.FC = () => {
   const { uav } = useTwinStore()
 
-  // Animate UAV position based on simTick or just a simple pulse for now
-  const { simTick } = useTwinStore()
-  
-  // Calculate relative position based on tick for simple animation
-  const uavX = 20 + ((simTick % 100) / 100) * 10
-  const uavY = 20 + Math.sin(simTick * 0.1) * 2
-
   return (
-    <div className="flex-1 flex flex-col items-center justify-center border border-[#1a2040] rounded bg-[#090910] relative overflow-hidden p-2">
-      <svg width="100%" height="80" viewBox="0 0 100 60" fill="none">
-        {/* Route Line */}
-        <line x1="0" y1="30" x2="100" y2="30" stroke="#1a2040" strokeWidth="1" strokeDasharray="4 4" />
-        
-        {/* UAV Group */}
-        <g transform={`translate(${uavX}, ${uavY}) scale(0.6)`}>
-          <path d="M30 20 L10 25 L30 22 L50 25 Z" fill="#00d4ff" stroke="#00d4ff" strokeWidth="0.8"/>
-          <path d="M30 20 L26 10 L30 21 L34 10 Z" fill="#0066cc" stroke="#0066cc" strokeWidth="0.8"/>
-          <path d="M28 22 L22 30 L30 23 L38 30 L32 22" fill="#0066cc" stroke="#00d4ff" strokeWidth="0.6"/>
-          <circle cx="30" cy="20" r="1.5" fill="#fff" />
-        </g>
-      </svg>
+    <div className="flex-1 flex flex-col border border-[#1a2040] rounded bg-[#090910] relative overflow-hidden">
       
-      <div className="absolute top-2 left-2 flex flex-col space-y-1">
-        <div className="text-[9px] font-mono text-[#7a9ab0] uppercase tracking-wider">Alt</div>
-        <div className="text-xs font-mono text-emerald-400">{uav.altitude_ft} ft</div>
+      {/* Telemetry HUD header */}
+      <div className="p-2 border-b border-[#1a2040] bg-[#0c1018] flex justify-between items-center">
+        <span className="text-[10px] font-mono text-accent uppercase tracking-widest">Flight Status</span>
+        <span className="status-dot live" />
       </div>
-      
-      <div className="absolute top-2 right-2 flex flex-col space-y-1 items-end">
-        <div className="text-[9px] font-mono text-[#7a9ab0] uppercase tracking-wider">Speed</div>
-        <div className="text-xs font-mono text-emerald-400">{uav.airspeed_kt.toFixed(0)} kt</div>
-      </div>
-      
-      <div className="absolute bottom-2 left-2 flex flex-col space-y-1">
-        <div className="text-[9px] font-mono text-[#7a9ab0] uppercase tracking-wider">Phase</div>
-        <div className="text-xs font-mono text-accent uppercase">{uav.phase}</div>
-      </div>
-      
-      <div className="absolute bottom-2 right-2 flex flex-col space-y-1 items-end">
-        <div className="text-[9px] font-mono text-[#7a9ab0] uppercase tracking-wider">Throttle</div>
-        <div className="text-xs font-mono text-amber-400">{uav.throttle_pct.toFixed(0)}%</div>
+
+      {/* Basic HUD metrics instead of the SVG plane */}
+      <div className="grid grid-cols-2 gap-px bg-[#1a2040]">
+        <div className="bg-[#090910] p-2 flex flex-col justify-center items-center">
+          <div className="text-[9px] font-mono text-[#7a9ab0] uppercase tracking-wider mb-1">Altitude</div>
+          <div className="text-sm font-mono text-emerald-400">{uav.altitude_ft.toFixed(0)} ft</div>
+        </div>
+        <div className="bg-[#090910] p-2 flex flex-col justify-center items-center">
+          <div className="text-[9px] font-mono text-[#7a9ab0] uppercase tracking-wider mb-1">Airspeed</div>
+          <div className="text-sm font-mono text-emerald-400">{uav.airspeed_kt.toFixed(0)} kt</div>
+        </div>
+        <div className="bg-[#090910] p-2 flex flex-col justify-center items-center">
+          <div className="text-[9px] font-mono text-[#7a9ab0] uppercase tracking-wider mb-1">Throttle</div>
+          <div className="text-sm font-mono text-amber-400">{uav.throttle_pct.toFixed(0)}%</div>
+        </div>
+        <div className="bg-[#090910] p-2 flex flex-col justify-center items-center">
+          <div className="text-[9px] font-mono text-[#7a9ab0] uppercase tracking-wider mb-1">Phase</div>
+          <div className="text-xs font-mono text-accent uppercase">{uav.phase}</div>
+        </div>
       </div>
     </div>
   )
