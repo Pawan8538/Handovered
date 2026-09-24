@@ -27,7 +27,7 @@ const DetailRow: React.FC<{ label: string; value: React.ReactNode }> = ({ label,
 )
 
 const EngineRightSidebar: React.FC = () => {
-  const { telemetry, fault, simRunning } = useTwinStore()
+  const { telemetry, fault, simRunning, engineViewMode, setEngineViewMode } = useTwinStore()
 
   const faultActive = fault.active && fault.type !== 'none'
   const sysStatus = faultActive ? 'FAULT' : simRunning ? 'NOMINAL' : 'STANDBY'
@@ -37,9 +37,18 @@ const EngineRightSidebar: React.FC = () => {
       
       {/* ── Top Panel: Camera / View Toggles ── */}
       <div className="flex-none p-1.5 rounded-lg border border-border-tech bg-panel/90 backdrop-blur flex gap-1">
-        <button className="flex-1 py-1 font-mono text-[8px] bg-accent/20 border border-accent text-accent rounded shadow-[0_0_8px_rgba(0,200,240,0.2)]">EXTERNAL</button>
-        <button className="flex-1 py-1 font-mono text-[8px] text-[#6a8090] border border-transparent hover:border-border-tech rounded">EXPLODED</button>
-        <button className="flex-1 py-1 font-mono text-[8px] text-[#6a8090] border border-transparent hover:border-border-tech rounded">SECTION</button>
+        <button 
+          onClick={() => setEngineViewMode('external')}
+          className={`flex-1 py-1 font-mono text-[8px] rounded ${engineViewMode === 'external' ? 'bg-accent/20 border border-accent text-accent shadow-[0_0_8px_rgba(0,200,240,0.2)]' : 'text-[#6a8090] border border-transparent hover:border-border-tech'}`}
+        >EXTERNAL</button>
+        <button 
+          onClick={() => setEngineViewMode('exploded')}
+          className={`flex-1 py-1 font-mono text-[8px] rounded ${engineViewMode === 'exploded' ? 'bg-accent/20 border border-accent text-accent shadow-[0_0_8px_rgba(0,200,240,0.2)]' : 'text-[#6a8090] border border-transparent hover:border-border-tech'}`}
+        >EXPLODED</button>
+        <button 
+          onClick={() => setEngineViewMode('section')}
+          className={`flex-1 py-1 font-mono text-[8px] rounded ${engineViewMode === 'section' ? 'bg-accent/20 border border-accent text-accent shadow-[0_0_8px_rgba(0,200,240,0.2)]' : 'text-[#6a8090] border border-transparent hover:border-border-tech'}`}
+        >SECTION</button>
       </div>
 
       {/* ── Engine Health ── */}

@@ -20,6 +20,15 @@ const LoadingScreen: React.FC = () => (
   </div>
 )
 
+const RotatingGroup: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const groupRef = useRef<THREE.Group>(null)
+  useFrame((_, delta) => {
+    if (groupRef.current) {
+      groupRef.current.rotation.y += delta * 0.15 // Slow smooth rotation
+    }
+  })
+  return <group ref={groupRef}>{children}</group>
+}
 
 class SceneErrorBoundary extends React.Component<{ children: React.ReactNode }, { error: string | null }> {
   constructor(props: { children: React.ReactNode }) {
@@ -59,6 +68,7 @@ const EngineScene: React.FC = () => {
               toneMapping: THREE.ACESFilmicToneMapping,
               toneMappingExposure: 1.1,
               outputColorSpace: THREE.SRGBColorSpace,
+              localClippingEnabled: true,
             }}
             shadows
             style={{ position: 'absolute', inset: 0, zIndex: 1 }}
@@ -77,10 +87,12 @@ const EngineScene: React.FC = () => {
               <Environment preset="night" />
             </Suspense>
 
-            <group position={[0, 0, 0]}>
-              <EngineModel onLoad={handleLoad} />
-              <EngineHotspots />
-            </group>
+            <RotatingGroup>
+              <group position={[0, 0, 0]}>
+                <EngineModel onLoad={handleLoad} />
+                <EngineHotspots />
+              </group>
+            </RotatingGroup>
 
             <OrbitControls
               enablePan

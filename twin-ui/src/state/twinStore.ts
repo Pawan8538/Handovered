@@ -4,6 +4,7 @@ import { subscribeWithSelector } from 'zustand/middleware'
 // ── Types ──────────────────────────────────────────────────────────────────
 
 export type EngineMode = 'normal' | 'health' | 'diagnostic'
+export type EngineViewMode = 'external' | 'exploded' | 'section'
 export type WorldCameraMode = 'engine_view' | 'uav_follow' | 'uav_free' | 'combined_mission'
 export type FlightPhase = 'climb' | 'cruise' | 'loiter' | 'descend' | 'rtb' | 'ground'
 export type UavMode = 'manual' | 'auto'
@@ -150,6 +151,7 @@ export interface TelemetryPoint {
 export interface TwinStore {
   // Engine 3D state
   engineMode: EngineMode
+  engineViewMode: EngineViewMode
   worldCameraMode: WorldCameraMode
   selectedComponent: string | null
   hoveredComponent: string | null
@@ -195,6 +197,7 @@ export interface TwinStore {
 
   // Actions
   setEngineMode: (mode: EngineMode) => void
+  setEngineViewMode: (mode: EngineViewMode) => void
   setWorldCameraMode: (mode: WorldCameraMode) => void
   setSelectedComponent: (id: string | null) => void
   setHoveredComponent: (name: string | null) => void
@@ -302,7 +305,7 @@ const PHASE_PRESETS: Record<FlightPhase, Partial<UAVContext>> = {
   loiter:  { altitude_ft: 15000, throttle_pct: 50, airspeed_kt: 65, phase: 'loiter' },
   descend: { altitude_ft: 8000,  throttle_pct: 35, airspeed_kt: 80, phase: 'descend' },
   rtb:     { altitude_ft: 5000,  throttle_pct: 55, airspeed_kt: 95, phase: 'rtb' },
-  ground:  { altitude_ft: 0,     throttle_pct: 0,  airspeed_kt: 0,  phase: 'ground' },
+  ground:  { throttle_pct: 0, phase: 'ground' }, // smoothly descends in useTelemetryLoop
 }
 
 // ── Store ─────────────────────────────────────────────────────────────────
@@ -310,6 +313,7 @@ export const useTwinStore = create<TwinStore>()(
   subscribeWithSelector((set, get) => ({
     // Initial State
     engineMode: 'normal',
+    engineViewMode: 'external',
     worldCameraMode: 'engine_view',
     selectedComponent: null,
     hoveredComponent: null,
@@ -335,6 +339,7 @@ export const useTwinStore = create<TwinStore>()(
 
     // Actions
     setEngineMode: (mode) => set({ engineMode: mode }),
+    setEngineViewMode: (mode) => set({ engineViewMode: mode }),
     setWorldCameraMode: (mode) => set({ worldCameraMode: mode }),
     setSelectedComponent: (id) => set({ selectedComponent: id }),
     setHoveredComponent: (name) => set({ hoveredComponent: name }),
