@@ -3,6 +3,7 @@ import TelemetryCard from '../telemetry/TelemetryCard'
 import { useTwinStore } from '../../state/twinStore'
 import { FAULT_SCENARIOS } from '../../simulation/faultScenarios'
 import type { FaultType, FaultSeverity, AlertLevel } from '../../state/twinStore'
+import WhatIfPanel from '../intervention/WhatIfPanel'
 
 const HEALTH_COLOR = (pct: number) => pct >= 80 ? '#00ff88' : pct >= 50 ? '#ffaa00' : '#ff3344'
 const ALERT_COLOR: Record<AlertLevel, string> = { info: '#00d4ff', warn: '#ffaa00', crit: '#ff3344' }

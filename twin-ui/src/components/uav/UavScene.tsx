@@ -65,6 +65,7 @@ const UavScene: React.FC = () => {
       {/* 3D Canvas */}
       <Suspense fallback={<LoadingOverlay />}>
         <Canvas
+          shadows
           gl={{
             antialias: true,
             toneMapping: THREE.ACESFilmicToneMapping,
@@ -78,7 +79,16 @@ const UavScene: React.FC = () => {
 
           {/* Lighting */}
           <ambientLight intensity={0.3} color="#101828" />
-          <directionalLight position={[8, 12, 6]} intensity={1.6} color="#d0e8ff" castShadow />
+          <directionalLight 
+            position={[8, 12, 6]} 
+            intensity={1.6} 
+            color="#d0e8ff" 
+            castShadow 
+            shadow-mapSize={[2048, 2048]}
+            shadow-bias={-0.0005}
+          >
+            <orthographicCamera attach="shadow-camera" args={[-15, 15, 15, -15, 0.1, 50]} />
+          </directionalLight>
           <directionalLight position={[-6, 4, -4]} intensity={0.4} color="#2060a0" />
           <pointLight position={[0, 3, 2]} intensity={0.5} color="#00aaff" />
 

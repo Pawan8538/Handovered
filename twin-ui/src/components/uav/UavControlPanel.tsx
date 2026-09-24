@@ -185,7 +185,6 @@ const UavControlPanel: React.FC = () => {
   }
 
   const handleLand = () => {
-    setUavMode('auto')
     setUAVPhasePreset('ground')
   }
 

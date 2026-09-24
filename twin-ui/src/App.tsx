@@ -7,11 +7,13 @@ import BottomPanel from './components/layout/BottomPanel'
 import { useTwinStore } from './state/twinStore'
 import { useTelemetryLoop } from './simulation/useTelemetryLoop'
 import { useDemoRunner } from './simulation/useDemoRunner'
+import { useFaultBeep } from './simulation/useFaultBeep'
 
 const App: React.FC = () => {
   const { setSimRunning } = useTwinStore()
   useTelemetryLoop()
   useDemoRunner()
+  useFaultBeep()
 
   useEffect(() => {
     setSimRunning(true)

@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState, useCallback } from 'react'
+import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useLoader } from '@react-three/fiber'
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'
@@ -26,8 +26,9 @@ const EngineModel: React.FC<EngineModelProps> = ({ onLoad }) => {
   const onLoadRef = useRef(onLoad)
   onLoadRef.current = onLoad
 
-  const engineMode   = useTwinStore((s) => s.engineMode)
-  const selectedComp = useTwinStore((s) => s.selectedComponent)
+  const engineMode     = useTwinStore((s) => s.engineMode)
+  const engineViewMode = useTwinStore((s) => s.engineViewMode)
+  const selectedComp   = useTwinStore((s) => s.selectedComponent)
   const hoveredComp  = useTwinStore((s) => s.hoveredComponent)
   const setSelected  = useTwinStore((s) => s.setSelectedComponent)
   const setHovered   = useTwinStore((s) => s.setHoveredComponent)
@@ -66,6 +67,15 @@ const EngineModel: React.FC<EngineModelProps> = ({ onLoad }) => {
       }
 
       if (!(obj instanceof THREE.Mesh)) return
+      
+      // Store original position and a deterministic push vector for exploded view
+      if (!obj.userData.origPos) {
+        obj.userData.origPos = obj.position.clone()
+        // Compute outward vector relative to the engine center (which is roughly 0,0,0 after above centering)
+        const worldPos = new THREE.Vector3()
+        obj.getWorldPosition(worldPos)
+        obj.userData.pushVec = worldPos.clone().normalize().multiplyScalar(40.0) // adjust distance as needed based on scale
+      }
 
       // Clone the material per-mesh so no two meshes share an instance
       if (Array.isArray(obj.material)) {
@@ -109,9 +119,24 @@ const EngineModel: React.FC<EngineModelProps> = ({ onLoad }) => {
     onLoadRef.current?.()
   }, [fbx])
 
+  // ── Global Clipping Plane for Section View ────────────
+  const clipPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(1, 0, -0.2).normalize(), 0), [])
+
   // ── Per-frame rendering ──────────────────────────────────────────────
   useFrame((state) => {
     if (!cloneRef.current || !ready) return
+
+    // Animate exploded view position
+    cloneRef.current.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.userData.origPos) {
+        if (engineViewMode === 'exploded') {
+          const targetPos = obj.userData.origPos.clone().add(obj.userData.pushVec)
+          obj.position.lerp(targetPos, 0.05)
+        } else {
+          obj.position.lerp(obj.userData.origPos, 0.05)
+        }
+      }
+    })
 
     // Determine which mesh names are currently fault-highlighted
     const faultActive = fault.active && fault.type !== 'none'
@@ -168,6 +193,10 @@ const EngineModel: React.FC<EngineModelProps> = ({ onLoad }) => {
             mat.opacity = 1
             mat.depthWrite = true
           }
+          
+          // Section view clipping
+          mat.clippingPlanes = engineViewMode === 'section' ? [clipPlane] : []
+          
           mat.needsUpdate = true
         })
       })

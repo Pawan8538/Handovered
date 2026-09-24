@@ -136,26 +136,51 @@ export function useTelemetryLoop() {
         const { uav, flightControls, uavMode } = updatedState
         const thrustDeficit = flightControls.throttle_cmd - newTelemetry.available_thrust_pct
 
-        if (thrustDeficit > 5) {
-          // Bleed airspeed and altitude proportional to deficit severity
+        if (uav.phase === 'ground') {
+          // ── LANDING: very fast descent until altitude reaches 0 ──
+          if (uav.altitude_ft > 0) {
+            const DESCENT_RATE = 4000 // ft per real-second
+            const newAltitude = Math.max(0, uav.altitude_ft - DESCENT_RATE * dt)
+            const newAirspeed = Math.max(0, uav.airspeed_kt - 50 * dt)
+            useTwinStore.setState(s => ({
+              uav: {
+                ...s.uav,
+                altitude_ft: newAltitude,
+                airspeed_kt: newAirspeed,
+                throttle_pct: newAltitude === 0 ? 0 : s.uav.throttle_pct,
+              }
+            }))
+          }
+        } else if (thrustDeficit > 5) {
+          // ── FAULT BLEED: degrade performance ──────────────────────────
           const bleedRate = (thrustDeficit / 100) * dt
           const newAirspeed = Math.max(30, uav.airspeed_kt - bleedRate * 8)
           const newAltitude = Math.max(500, uav.altitude_ft - bleedRate * 150)
-
           useTwinStore.setState(s => ({
-            uav: {
-              ...s.uav,
-              airspeed_kt: newAirspeed,
-              altitude_ft: newAltitude,
-            }
+            uav: { ...s.uav, airspeed_kt: newAirspeed, altitude_ft: newAltitude }
           }))
-        } else if (uavMode === 'auto' && thrustDeficit <= 0) {
-          // In auto mode with no deficit, slowly recover toward commanded targets
-          const targetAirspeed = flightControls.throttle_cmd * 1.1 + 30  // rough airspeed from throttle
-          const newAirspeed = uav.airspeed_kt + (targetAirspeed - uav.airspeed_kt) * 0.01
-          useTwinStore.setState(s => ({
-            uav: { ...s.uav, airspeed_kt: Math.min(180, newAirspeed) }
-          }))
+        } else if (uavMode === 'auto') {
+          // ── AUTO MODE: drive UAV state toward phase target altitude ────
+          const phaseTargets: Record<string, { alt: number; spd: number; thr: number }> = {
+            climb:   { alt: 24000, spd: 90, thr: 90 },
+            cruise:  { alt: 18000, spd: 85, thr: 70 },
+            loiter:  { alt: 15000, spd: 65, thr: 50 },
+            descend: { alt: 8000,  spd: 80, thr: 35 },
+            rtb:     { alt: 5000,  spd: 95, thr: 55 },
+          }
+          const target = phaseTargets[uav.phase]
+          if (target) {
+            // Gently interpolate actual altitude toward phase target
+            const altRate = (target.alt - uav.altitude_ft) * 0.005 // ~0.5% per tick
+            const spdRate = (target.spd - uav.airspeed_kt) * 0.02
+            useTwinStore.setState(s => ({
+              uav: {
+                ...s.uav,
+                altitude_ft: Math.max(100, s.uav.altitude_ft + altRate),
+                airspeed_kt: Math.max(0, s.uav.airspeed_kt + spdRate),
+              }
+            }))
+          }
         }
 
         // ── Commit telemetry ───────────────────────────────────────────
